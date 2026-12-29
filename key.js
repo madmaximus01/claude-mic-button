@@ -3,7 +3,7 @@
 //          front; then the words at the top of the screen, for 1.3 seconds
 //   hands  finds the microphone button of Claude's own voice call and presses it, so only Claude is muted, not Discord
 // It talks to Windows through koffi (MIT, koffi/LICENSE.txt).
-const { parentPort, workerData } = require('worker_threads'), fs = require('fs'), path = require('path'), koffi = require('./koffi');
+const { parentPort, workerData } = require('worker_threads'), fs = require('fs'), path = require('path'), koffi = require('./koffi'), { BUTTON, shown } = require('./words.js');
 const { role, dir, flag } = workerData, LOG = path.join(dir, 'log.txt'), OFFFILE = path.join(dir, 'key_off.txt');      // flag[0]: 1 while a press is under way
 const say = (s) => { try { if (fs.existsSync(LOG) && fs.statSync(LOG).size > 50000) fs.unlinkSync(LOG); fs.appendFileSync(LOG, `${new Date().toLocaleString('en-AU', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit', second: '2-digit' })} ${s}\r\n`); } catch { /* no log then */ } };
 const nap = (ms) => Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
@@ -21,7 +21,8 @@ const ClassName = f(user, 'int', 'GetClassNameW', ['intptr', 'void *', 'int']);
 const kind = (h) => { const b = Buffer.alloc(200); return b.toString('utf16le', 0, ClassName(h, b, 99) * 2); };
 // (by its kind too: the plugin is a claude.exe itself, and asking its own words at the top of the screen for the button made both threads wait for
 // each other: the second press did nothing)
-const isClaude = (h) => kind(h).startsWith('Chrome_WidgetWin') && owner(h).toLowerCase() === 'claude';
+// (MIC_WINDOW: test.js puts a window of its own in Claude's place, to try the button's name in every language)
+const isClaude = (h) => (process.env.MIC_WINDOW ? h === Number(process.env.MIC_WINDOW) : kind(h).startsWith('Chrome_WidgetWin') && owner(h).toLowerCase() === 'claude');
 
 function hands() {
   const ole = koffi.load('ole32.dll'), aut = koffi.load('oleaut32.dll');
@@ -35,16 +36,16 @@ function hands() {
   const free = (o) => { if (o) call(o, 2, []); };
   const make = f(ole, 'int32', 'CoCreateInstance', ['void *', 'void *', 'uint32', 'void *', 'void *']), r = out();
   const hr = make(guid('ff48dba4-60ef-4201-aa87-54103eef594e'), null, 1, guid('30cbe57d-d9d0-452a-ab13-7ac5ac4825ee'), r); if (hr) throw new Error(`UI Automation ${hr}`);
-  const uia = got(r), ON = 'Turn on microphone', OFF = 'Turn off microphone';                 // the button's name says what a press does
+  const uia = got(r), ON = BUTTON.map((x) => x[0]), OFF = BUTTON.map((x) => x[1]);      // the button's name says what a press does, in whatever language Claude is set to
   const is = (prop, type, val) => { const v = Buffer.alloc(24), c = out(); v.writeUInt16LE(type, 0); if (type === 3) v.writeInt32LE(val, 8); else v.writeBigInt64LE(BigInt(SysAllocString(val)), 8); const e = call(uia, 23, ['int32', 'void *', 'void *'], prop, v, c); if (e) throw new Error(`condition ${e}`); return got(c); };
   const pair = (slot, a, b) => { const c = out(); call(uia, slot, ['void *', 'void *', 'void *'], a, b, c); return got(c); };
-  const IsMic = pair(25, is(30003, 3, 50000), pair(28, is(30005, 8, ON), is(30005, 8, OFF)));
+  const IsMic = pair(25, is(30003, 3, 50000), [...ON, ...OFF].map((n) => is(30005, 8, n)).reduce((a, b) => pair(28, a, b)));
   const name = (e) => { const b = out(); if (!e || call(e, 23, ['void *'], b)) return ''; const s = got(b); if (!s) return ''; const t = koffi.decode(b, 'str16'); SysFreeString(s); return t; };
   const GetTopWindow = f(user, 'intptr', 'GetTopWindow', ['intptr']), GetWindow = f(user, 'intptr', 'GetWindow', ['intptr', 'uint32']), IsWindowVisible = f(user, 'int', 'IsWindowVisible', ['intptr']);
   let kept = null;
   const forget = () => { free(kept); kept = null; };
   function button() {
-    if (kept && [ON, OFF].includes(name(kept))) return kept; forget();
+    if (kept && [...ON, ...OFF].includes(name(kept))) return kept; forget();
     // (the first look wakes the window's list of buttons, and that can take a while: with two looks a press said "no call" in the middle of one)
     for (let k = 0; k < 7; k++) {
       const w = []; for (let h = GetTopWindow(0); h; h = GetWindow(h, 2)) if (IsWindowVisible(h) && isClaude(h)) w.push(h);
@@ -53,7 +54,7 @@ function hands() {
     }
     return null;
   }
-  const state = () => { const n = name(button()); return n === OFF ? 0 : n === ON ? 1 : 2; };       // 0 mic on, 1 mic off, 2 no call
+  const state = () => { const n = name(button()); return OFF.includes(n) ? 0 : ON.includes(n) ? 1 : 2; };       // 0 mic on, 1 mic off, 2 no call
   function push(b) {
     const u = out(), i = out(); if (call(b, 16, ['int32', 'void *'], 10000, u) || !got(u)) return 'no press';
     const e = call(got(u), 0, ['void *', 'void *'], guid('fb377fbe-8ea6-46d5-9c73-6499642d3059'), i); free(got(u)); if (e) return `press ${e}`;
@@ -62,7 +63,7 @@ function hands() {
   function press() {
     const was = state(); if (was === 2) return 2;
     for (let k = 0; ; k++) {                               // (the call draws the button anew now and then: an old copy can't be pressed)
-      const b = button(); if (b && name(b) !== (was ? ON : OFF)) { const now = state(); if (now < 2) return now; }        // turned already, by hand
+      const b = button(); if (b && !(was ? ON : OFF).includes(name(b))) { const now = state(); if (now < 2) return now; }        // turned already, by hand
       const why = b ? push(b) : 'gone'; if (!why) break;
       say(`try ${k + 1} failed: ${why}`); forget(); if (k === 9) throw new Error("the button can't be pressed"); nap(150);
     }
@@ -92,6 +93,9 @@ function keys() {
   const Layered = f(user, 'int', 'UpdateLayeredWindow', ['intptr', 'intptr', 'void *', 'void *', 'intptr', 'void *', 'uint32', 'void *', 'uint32']), MemDC = f(g, 'intptr', 'CreateCompatibleDC', ['intptr']), Bitmap = f(g, 'intptr', 'CreateCompatibleBitmap', ['intptr', 'int', 'int']), DropDC = f(g, 'int', 'DeleteDC', ['intptr']);
   const FillRect = f(user, 'int', 'FillRect', ['intptr', 'void *', 'intptr']), DrawText = f(user, 'int', 'DrawTextW', ['intptr', 'str16', 'int', 'void *', 'uint32']), Brush = f(g, 'intptr', 'CreateSolidBrush', ['uint32']), Font = f(g, 'intptr', 'CreateFontW', ['int', 'int', 'int', 'int', 'int', 'uint32', 'uint32', 'uint32', 'uint32', 'uint32', 'uint32', 'uint32', 'uint32', 'str16']);
   const Select = f(g, 'intptr', 'SelectObject', ['intptr', 'intptr']), Drop = f(g, 'int', 'DeleteObject', ['intptr']), Ink = f(g, 'uint32', 'SetTextColor', ['intptr', 'uint32']), Back = f(g, 'int', 'SetBkMode', ['intptr', 'int']);
+  // the language Windows is set to
+  const tag = Buffer.alloc(170), WORDS = shown(process.env.MIC_LANG || (f(kernel, 'int', 'LCIDToLocaleName', ['uint32', 'void *', 'int', 'uint32'])(f(kernel, 'uint16', 'GetUserDefaultUILanguage', [])(), tag, 85, 0) ? tag.toString('utf16le').split('\0')[0] : 'en'));
+  let sign = '~';                                          // what stands on the key left of 1: ~ in English, ^ in German
   let note = 0, until = 0, clicked = 0, dot = 0, look1 = 2;
   // the dot by the clock (green on, red off, grey no call), as the program before had it: a click on it is the key
   const DefProc = f(user, 'intptr', 'DefWindowProcW', ['intptr', 'uint32', 'intptr', 'intptr']), Notify = f(koffi.load('shell32.dll'), 'int', 'Shell_NotifyIconW', ['uint32', 'void *']), again = f(user, 'uint32', 'RegisterWindowMessageW', ['str16'])('TaskbarCreated');
@@ -112,17 +116,18 @@ function keys() {
   function show(now) {                                     // now -1: away with it
     const b = Buffer.alloc(976); b.writeUInt32LE(976, 0); b.writeBigInt64LE(BigInt(home), 8); b.writeUInt32LE(1, 16);
     if (now < 0) { if (dot) Notify(2, b); dot = 0; return; }
-    b.writeUInt32LE(7, 20); b.writeUInt32LE(0x8001, 24); b.writeBigInt64LE(BigInt(icons[now]), 32); b.write(['Claude mic is on', 'Claude mic is off', 'Claude mic'][now] + ': Alt+~ or click', 40, 254, 'utf16le');
+    b.writeUInt32LE(7, 20); b.writeUInt32LE(0x8001, 24); b.writeBigInt64LE(BigInt(icons[now]), 32); b.write(`${WORDS[now]}: Alt+${sign}`, 40, 254, 'utf16le');
     if (Notify(dot ? 1 : 0, b)) dot = 1; look1 = now;
   }
   const quiet = () => { if (note) Destroy(note); note = 0; };
   function tell(now) {                                     // the words at the top of the screen: never takes the keyboard or mouse
     // (drawn once and handed to Windows as a picture. Drawn straight onto the window it asked to be drawn anew without end, so it stayed)
-    quiet(); const w = 420, h = 64, box = Buffer.alloc(16), size = Buffer.alloc(8), at = Buffer.alloc(8), from = Buffer.alloc(8); box.writeInt32LE(w, 8); box.writeInt32LE(h, 12); size.writeInt32LE(w, 0); size.writeInt32LE(h, 4); at.writeInt32LE((Metrics(0) - w) >> 1, 0); at.writeInt32LE(Atomics.load(flag, 4) ? -4000 : 60, 4);      // (test.js: out of sight)
-    note = Create(0x08000000 | 0x20 | 0x80 | 0x8 | 0x80000, CLASS, '', 0x80000000, 0, 0, w, h, 0, 0, 0, 0); if (!note) return;
-    const scr = GetDC(0), dc = MemDC(scr), bm = Bitmap(scr, w, h), br = Brush([0x327819, 0x1e1eaa, 0x696969][now]), fo = Font(-24, 0, 0, 0, 700, 0, 0, 0, 1, 0, 0, 4, 0, 'Segoe UI'), ob = Select(dc, bm), of = Select(dc, fo);
-    FillRect(dc, box, br); Ink(dc, 0xffffff); Back(dc, 1); DrawText(dc, ['CLAUDE MIC ON', 'CLAUDE MIC OFF', 'No Claude call open'][now], -1, box, 0x25);
-    const ok = Layered(note, 0, at, size, dc, from, 0, Buffer.from([0, 0, 230, 0]), 2); Select(dc, of); Select(dc, ob); for (const x of [fo, br, bm]) Drop(x); DropDC(dc); ReleaseDC(0, scr);
+    const scr = GetDC(0), dc = MemDC(scr), fo = Font(-24, 0, 0, 0, 700, 0, 0, 0, 1, 0, 0, 4, 0, WORDS[3] || 'Segoe UI'), of = Select(dc, fo), room = Buffer.alloc(16); DrawText(dc, WORDS[now], -1, room, 0x420);      // (how wide the words are)
+    quiet(); const w = Math.max(420, room.readInt32LE(8) + 60), h = 64, box = Buffer.alloc(16), size = Buffer.alloc(8), at = Buffer.alloc(8), from = Buffer.alloc(8); box.writeInt32LE(w, 8); box.writeInt32LE(h, 12); size.writeInt32LE(w, 0); size.writeInt32LE(h, 4); at.writeInt32LE((Metrics(0) - w) >> 1, 0); at.writeInt32LE(Atomics.load(flag, 4) ? -4000 : 60, 4);      // (test.js: out of sight)
+    note = Create(0x08000000 | 0x20 | 0x80 | 0x8 | 0x80000, CLASS, '', 0x80000000, 0, 0, w, h, 0, 0, 0, 0);
+    const bm = Bitmap(scr, w, h), br = Brush([0x327819, 0x1e1eaa, 0x696969][now]), ob = Select(dc, bm);
+    FillRect(dc, box, br); Ink(dc, 0xffffff); Back(dc, 1); DrawText(dc, WORDS[now], -1, box, 0x25);
+    const ok = note && Layered(note, 0, at, size, dc, from, 0, Buffer.from([0, 0, 230, 0]), 2); Select(dc, of); Select(dc, ob); for (const x of [fo, br, bm]) Drop(x); DropDC(dc); ReleaseDC(0, scr);
     if (!ok) say('the words could not be shown'); Show(note, 4); until = Date.now() + 1300;
   }
   const KeyEvent = f(user, 'void', 'keybd_event', ['uint8', 'uint8', 'uint32', 'uintptr']);
@@ -144,6 +149,7 @@ function keys() {
   let mine = [], told = ''; const msg = Buffer.alloc(48);
   function take() {                                        // (Claude runs the plugin twice; the first has the key, the other waits for it)
     const l = Buffer.alloc(256), n = GetKeyboardLayoutList(32, l), all = new Set(); for (let i = 0; i < n; i++) { const vk = MapVirtualKeyEx(PLACE, 1, l.readBigInt64LE(i * 8)); if (vk) all.add(vk); }
+    const c = MapVirtualKeyEx(MapVirtualKeyEx(PLACE, 1, GetKeyboardLayout(0)), 2, GetKeyboardLayout(0)) & 0xffff; sign = c > 32 && c !== 96 ? String.fromCharCode(c) : '~';
     for (const vk of all) if (RegisterHotKey(0, vk, 0x4001, vk)) mine.push(vk);
     const s = mine.length ? 'key ready' : 'waiting: another has the key'; if (s !== told) { told = s; say(`plugin ${process.pid}: ${s}`); } Atomics.store(flag, 2, mine.length ? 1 : 0);
   }

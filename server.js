@@ -36,7 +36,7 @@ const send = (m) => process.stdout.write(JSON.stringify({ jsonrpc: '2.0', ...m }
 async function hear(m) {
   if (m.id === undefined) return;
   try {
-    if (m.method === 'initialize') return send({ id: m.id, result: { protocolVersion: (m.params || {}).protocolVersion || '2025-06-18', capabilities: { tools: {} }, serverInfo: { name: 'Mic button', version: '2.1.0' } } });
+    if (m.method === 'initialize') return send({ id: m.id, result: { protocolVersion: (m.params || {}).protocolVersion || '2025-06-18', capabilities: { tools: {} }, serverInfo: { name: 'Mic button', version: '2.2.0' } } });
     if (m.method === 'ping') return send({ id: m.id, result: {} });
     if (m.method === 'tools/list') return send({ id: m.id, result: { tools: TOOLS } });
     if (m.method === 'tools/call') { const t = await call(m.params.name); return send({ id: m.id, result: { content: [{ type: 'text', text: t }], isError: /did not/.test(t) } }); }

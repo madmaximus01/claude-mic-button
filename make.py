@@ -11,5 +11,5 @@ for n in ("index.js", "package.json", "LICENSE.txt", "build/koffi/win32_x64/koff
     (D / "koffi" / n).parent.mkdir(parents=True, exist_ok=True); shutil.copy(K / n, D / "koffi" / n)
 with zipfile.ZipFile(D / "mic-button.mcpb", "w", zipfile.ZIP_DEFLATED) as z:
     # koffi (MIT, its licence goes along): lets the script talk to Windows, version 2.16.4, Windows x64 only
-    for f in ("manifest.json", "server.js", "key.js", "icon.png", "on.wav", "off.wav", *(p.relative_to(D).as_posix() for p in (D / "koffi").rglob("*") if p.is_file())): z.write(D / f, f)
+    for f in ("manifest.json", "server.js", "key.js", "words.js", "icon.png", "on.wav", "off.wav", *(p.relative_to(D).as_posix() for p in (D / "koffi").rglob("*") if p.is_file())): z.write(D / f, f)
 print("made", D / "mic-button.mcpb")
