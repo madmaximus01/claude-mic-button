@@ -2,7 +2,7 @@
   "name": "claude-mic-button",
   "version": "2.1.0",
   "private": true,
-  "description": "Mute key for Claude's voice call on Windows",
+  "description": "Mute shortcut for Claude's voice call on Windows",
   "license": "MIT",
   "scripts": {
     "test": "node test.js"

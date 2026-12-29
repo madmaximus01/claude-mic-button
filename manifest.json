@@ -1,7 +1,7 @@
 {
   "manifest_version": "0.3",
   "name": "claude-mic-button",
-  "display_name": "Mic button for Claude (unofficial)",
+  "display_name": "Mic button for Claude",
   "version": "2.1.0",
   "description": "Claude's mic mute key: Alt+~. Switch this on and the key is there, switch it off and it is gone. Nothing else runs.",
   "author": {
