@@ -1,0 +1,5 @@
+node_modules/
+koffi/
+*.mcpb
+log.txt
+key_off.txt

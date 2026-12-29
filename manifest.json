@@ -1,0 +1,46 @@
+{
+  "manifest_version": "0.3",
+  "name": "claude-mic-button",
+  "display_name": "Mic button for Claude (unofficial)",
+  "version": "2.1.0",
+  "description": "Claude's mic mute key: Alt+~. Switch this on and the key is there, switch it off and it is gone. Nothing else runs.",
+  "author": {
+    "name": "madmaximus01"
+  },
+  "icon": "icon.png",
+  "server": {
+    "type": "node",
+    "entry_point": "server.js",
+    "mcp_config": {
+      "command": "node",
+      "args": [
+        "${__dirname}/server.js"
+      ]
+    }
+  },
+  "tools": [
+    {
+      "name": "mic_key_on",
+      "description": "Puts the mic mute key there (Alt+~)"
+    },
+    {
+      "name": "mic_key_off",
+      "description": "Takes the mic mute key away"
+    },
+    {
+      "name": "mic_key_status",
+      "description": "Says whether the mic mute key is there, and whether Claude's mic is muted"
+    }
+  ],
+  "compatibility": {
+    "platforms": [
+      "win32"
+    ]
+  },
+  "license": "MIT",
+  "homepage": "https://github.com/madmaximus01/claude-mic-button",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/madmaximus01/claude-mic-button"
+  }
+}
