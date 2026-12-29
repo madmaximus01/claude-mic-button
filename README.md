@@ -1,6 +1,6 @@
 # Mic button for Claude
 
-**One key to mute and unmute your microphone in Claude's voice call, from any program.** An extension for the Claude desktop app on Windows. Unofficial.
+**Mute and unmute your microphone in Claude's voice call with `Alt` + `~`, from any program.** An extension for the Claude desktop app on Windows.
 
 ![The words at the top of the screen and the dot by the clock: green for on, red for off](popup.png)
 
@@ -8,11 +8,11 @@
 
 ## Why
 
-Claude's voice call has a mute button, but you have to switch to the Claude window to click it. With this you stay in your game or your work and press one key. Only Claude stops hearing you: Discord, Teams and everything else carry on as before.
+Claude's voice call has a mute button, but you have to switch to the Claude window to click it. With this you stay in your game or your work and press `Alt` + `~`. Only Claude stops hearing you: Discord, Teams and everything else carry on as before.
 
 ## Features
 
-- **One key everywhere:** `Alt` + the key left of `1` (`` ` `` or `~` on most keyboards)
+- **One shortcut everywhere:** `Alt` + the key left of `1` (`` ` `` or `~` on most keyboards)
 - **You see it:** CLAUDE MIC ON or CLAUDE MIC OFF at the top of your main screen, for about a second
 - **You hear it:** a short rising sound for on, a falling one for off
 - **A dot by the clock:** green is on, red is off, grey is no call. Click it to mute or unmute
