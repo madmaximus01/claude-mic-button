@@ -1,6 +1,6 @@
 # Mic button for Claude
 
-**Mute and unmute your microphone in Claude's voice call with `Alt` + `~`, from any program.** For Windows 64-bit.
+**Mute and unmute your microphone in Claude's voice call with `Alt` + `~`.** For Windows 64-bit.
 
 ![The words at the top of the screen and the dot by the clock: green for on, red for off](popup.png)
 
