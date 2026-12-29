@@ -44,8 +44,7 @@ To update, do the same with the newer file. To remove it, uninstall it in the sa
 |---|---|
 | Mute or unmute | Press `Alt` + `~`, or click the dot by the clock |
 | See whether you are muted | Look at the dot: green on, red off, grey no call |
-| Free the key for a while | Tell Claude "turn the mic button off" |
-| Get it back | Tell Claude "turn the mic button on" |
+| Use `Alt` + `~` for something else for a while | Switch the extension off in Settings, Desktop app, Extensions. Switch it on there again when you want it back |
 
 The key does something only while a voice call is open.
 
@@ -54,7 +53,7 @@ The key does something only while a voice call is open.
 | What you see | Why, and what to do |
 |---|---|
 | "No Claude call open" | Start a voice call first |
-| Nothing at all | Another program may already use `Alt` + `~`. The extension takes the key as soon as it is free. Ask Claude "is the mic button on?" |
+| Nothing at all | Another program may already use `Alt` + `~`. The extension takes the key as soon as it is free. To check, type to Claude in the chat: "is the mic button on?" |
 | No dot by the clock | Windows may have put it behind the small arrow beside the clock. Drag it out from there |
 | The sound plays, but no words show | Some games in exclusive full screen cover everything. Use borderless or windowed full screen |
 | It stopped after a Claude update | The button in Claude may have changed. Please open an issue with your Claude version |
